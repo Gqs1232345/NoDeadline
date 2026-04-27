@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>个人管理面板 · 计划与日历</title>
+    <style>
+        /* 字体定义 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-size: 15px;
+            font-family: "方正姚体", "华文中宋", "STZhongsong", "华文楷书", "Noto Serif SC", serif;
+            background-color: #d8d8d8;
+            color: #1a1a1a;
+            line-height: 1.5;
+            overflow-x: hidden;
+        }
+        .card-title, .todo-title-bold, .schedule-header-center, .analysis-title,
+        .island-user, .island-date, .meal-label, .habit-name, .task-text, .schedule-name,
+        .calendar-title-zh, .legend-item span, .memo-text, .modal h3,
+        .modal-content, .modal input, .modal select, .modal button,
+        .btn-primary, .btn-text, .input-clean, .modal-content h3 {
+            font-family: "方正姚体", "华文中宋", "STZhongsong", serif;
+        }
+        .time-big-new, .time-marker-left, .time-marker-right, .schedule-time-start, .schedule-time-end,
+        .habit-time, .schedule-duration, .calendar-day, .item-right, .todo-stats, .time-block,
+        .number-font, .island-time {
+            font-family: "仿宋", "FangSong", "STFangsong", serif !important;
+        }
+        .time-unit, .min-label {
+            font-family: "Book Antiqua", "Palatino", "Times New Roman", serif !important;
+        }
+        /* 通用卡片 */
+        .panel-card { border: 1px solid #e5e5e5; border-radius: 16px; background: white; padding: 16px; margin-bottom: 12px; }
+        .todo-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .todo-title-bold { font-size: 17px; }
+        .todo-stats { font-size: 13px; color: #999; flex: 1; text-align: center; }
+        .schedule-card { border: 1px solid #e5e5e5; border-radius: 16px; background: white; padding: 12px 16px; margin-bottom: 12px; }
+        .schedule-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .schedule-header-center { font-size: 16px; flex: 1; text-align: center; cursor: pointer; transition: opacity 0.2s; }
+        .scroll-container-3row, .schedule-container-3row { max-height: 123px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+        .scroll-container-3row::-webkit-scrollbar, .schedule-container-3row::-webkit-scrollbar { display: none; }
+        /* Todo容器单独控制：固定显示3项高度，其余滑动 */
+        #todoContainer { max-height: 123px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+        #todoContainer::-webkit-scrollbar { display: none; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .card-title { font-size: 16px; cursor: pointer; }
+        .btn-plus { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #999; transition: all 0.2s; }
+        .btn-plus:hover { color: #1a1a1a; transform: scale(1.05); }
+        .dual-panel { display: flex; gap: 12px; margin-bottom: 12px; }
+        .panel-half { flex: 1; min-width: 0; border: 1px solid #e5e5e5; border-radius: 16px; background: white; padding: 16px; display: flex; flex-direction: column; }
+        /* 本日剩余 - 全新居中靠右布局 */
+        .time-label-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0;
+            position: relative;
+        }
+        .time-label-placeholder {
+            width: 24px;
+            flex-shrink: 0;
+            visibility: hidden;
+        }
+        .time-label-text {
+            display: inline-block;
+            font-size: 15px;
+            color: #666;
+            flex: 1;
+            text-align: center;
+            margin: 0;
+        }
+        .icon-switch {
+            cursor: pointer;
+            flex-shrink: 0;
+            opacity: 0.5;
+            transition: opacity 0.2s;
+            width: 24px;
+            text-align: right;
+        }
+        .icon-switch:hover { opacity: 1; }
+        .time-display { text-align: center; padding: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+        .time-big-new { font-size: 2.5rem; line-height: 1; margin-bottom: 0; }
+        .time-big-new .day-unit { font-size: 2rem; }
+        .time-unit { font-size: 0.6em; color: #666; }
+        .time-sub { font-size: 12px; color: #999; margin-top: 0; }
+        /* 复选框 & 删除线 */
+        .checkbox-line { appearance: none; width: 14px; height: 14px; border: 1px solid #999; border-radius: 2px; cursor: pointer; position: relative; flex-shrink: 0; background: white; }
+        .checkbox-line:checked { background: #1a1a1a; border-color: #1a1a1a; }
+        .checkbox-line:checked::after { content: ''; position: absolute; left: 3px; top: 0px; width: 4px; height: 8px; border: solid white; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+        .task-text, .habit-name, .meal-text { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .task-text.done, .habit-name.done, .meal-text.done { color: #999; }
+        /* 整行划线：用伪元素在 swipe-content 上画一条横线 */
+        .swipe-item.row-done .swipe-content::after {
+            content: '';
+            position: absolute;
+            left: 0; right: 0;
+            top: 50%;
+            height: 1px;
+            background: #bbb;
+            z-index: 10;
+            pointer-events: none;
+        }
+        /* 左滑删除 */
+        .swipe-item { position: relative; overflow: hidden; touch-action: pan-y; }
+        .swipe-content { position: relative; z-index: 2; background: white; transition: transform 0.3s ease; }
+        .swipe-delete { position: absolute; right: 0; top: 0; bottom: 0; width: 44px; background: transparent; display: flex; align-items: center; justify-content: center; z-index: 1; }
+        .swipe-item.show-delete .swipe-content { transform: translateX(-44px); }
+        .delete-icon { width: 14px; height: 14px; border: 1px solid #1a1a1a; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; background: white; }
+        .delete-icon svg { width: 8px; height: 8px; stroke: #1a1a1a; }
+        /* 条目布局 */
+        .habit-item, .todo-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f5f5f5; }
+        .habit-name, .task-text { flex: 1; text-align: left; margin-right: 12px; }
+        .habit-time, .item-right { flex-shrink: 0; margin-right: 8px; font-size: 11px; color: #999; }
+        .habit-right-group, .todo-right-group { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .meal-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f5f5f5; }
+        .meal-checkbox { margin-right: 8px; }
+        .meal-label { width: 28px; font-size: 13px; color: #999; flex-shrink: 0; }
+        .meal-text { flex: 1; text-align: right; margin-left: 12px; }
+        /* 固定日程 & 课程表 */
+        .schedule-item-flat, .course-item-new {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #f5f5f5;
+        }
+        .schedule-time-col {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 60px;
+            flex-shrink: 0;
+        }
+        .schedule-time-start, .schedule-time-end { font-size: 11px; color: #999; line-height: 1.2; }
+        .time-connector { width: 1px; height: 6px; background: #ddd; margin: 1px 0; }
+        .schedule-name { flex: 1; text-align: center; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; }
+        .schedule-duration, .course-location-right { width: 60px; font-size: 11px; color: #666; flex-shrink: 0; text-align: right; }
+        /* 合并卡片（时间透视 + 日历） */
+        .merged-planner-card { border: 1px solid #e5e5e5; border-radius: 16px; background: white; margin-bottom: 12px; overflow: hidden; touch-action: pan-y; }
+        .planner-view { width: 100%; background: white; }
+        /* 时间透视 - 左右标记宽度减小，让时间条更宽，每个小时块变宽 */
+        .timeanalysis-view-content { padding: 12px 10px 16px 10px; }
+        .analysis-title { font-size: 16px; text-align: center; margin-bottom: 12px; }
+        .time-grid-wrapper { display: flex; justify-content: center; }
+        .time-grid-inner { display: flex; align-items: center; width: 100%; gap: 6px; }
+        .time-marker-left, .time-marker-right {
+            font-size: 12px;
+            color: #1a1a1a;
+            background: transparent;
+            cursor: pointer;
+            flex-shrink: 0;
+            width: 50px;
+            text-align: center;
+            padding: 4px 0;
+            margin: 0;
+        }
+        .time-grid { flex: 1; display: flex; gap: 2px; align-items: center; height: 28px; }
+        .time-block { height: 28px; border-radius: 18px; position: relative; }
+        .time-block:hover::after { content: attr(data-label); position: absolute; bottom: -20px; left: 50%; transform: translateX(-50%); font-size: 10px; background: rgba(255,255,255,0.9); padding: 2px 6px; border-radius: 12px; white-space: nowrap; z-index: 10; }
+        .block-busy { background: #1a1a1a; }
+        .block-free { background: white; border: 1px solid #d0d0d0; }
+        .block-legend { display: flex; justify-content: center; gap: 20px; font-size: 11px; margin-top: 12px; margin-bottom: 2px; }
+        .legend-item { display: flex; align-items: center; gap: 5px; }
+        .legend-dot { width: 8px; height: 8px; border-radius: 4px; }
+        .insight-text { text-align: center; font-size: 12px; margin-top: 6px; background: transparent; padding: 6px 12px; width: fit-content; margin-left: auto; margin-right: auto; }
+        /* ===== 日历视图 重新排版 ===== */
+        .calendar-view-content {
+            padding: 12px 14px 10px 14px;
+        }
+        .calendar-title {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            padding: 0 2px;
+        }
+        .calendar-title-left {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+        .calendar-title-en {
+            font-family: 'Playfair Display', 'Georgia', serif;
+            font-weight: 700;
+            font-size: 20px;
+            letter-spacing: 0.06em;
+            color: #1a1a1a;
+        }
+        .calendar-title-zh {
+            font-family: 'Noto Serif SC', serif;
+            font-weight: 400;
+            font-size: 11px;
+            color: #bbb;
+            letter-spacing: 0.05em;
+        }
+        .calendar-title-year {
+            font-size: 10px;
+            color: #ccc;
+            font-family: 'Inter', sans-serif;
+            letter-spacing: 0.05em;
+        }
+        .calendar-header-row {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            margin-bottom: 4px;
+            border-bottom: 1px solid #f2f2f2;
+            padding-bottom: 4px;
+        }
+        .calendar-day-header {
+            text-align: center;
+            font-size: 9px;
+            color: #ccc;
+            font-family: 'Inter', sans-serif;
+            font-weight: 400;
+            letter-spacing: 0.04em;
+        }
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            row-gap: 1px;
+        }
+        .calendar-day {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-family: 'Inter', 'Noto Serif SC', sans-serif;
+            font-weight: 400;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: background 0.15s;
+            width: 28px;
+            height: 28px;
+            margin: 0 auto;
+            color: #2a2a2a;
+            background: transparent;
+        }
+        .calendar-day:active { background: #f5f5f5; }
+        .calendar-day.rest-day {
+            border: 1.5px dashed #bbb;
+            color: #bbb;
+        }
+        .calendar-day.today {
+            background: #1a1a1a;
+            color: white;
+            font-weight: 600;
+        }
+        .calendar-day.empty { visibility: hidden; }
+        .calendar-day.has-memo::after {
+            content: '';
+            position: absolute;
+            bottom: 3px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 3px;
+            height: 3px;
+            background: #1a1a1a;
+            border-radius: 50%;
+        }
+        .calendar-day.today.has-memo::after { background: white; }
+        .course-day-list { max-height: 200px; overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+        .week-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0; }
+        .week-square { aspect-ratio: 1 / 1; background: #f5f5f5; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 500; color: #1a1a1a; cursor: pointer; transition: all 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.05); font-family: "方正姚体","华文中宋","STZhongsong",serif; }
+        .week-square:active { transform: scale(0.96); background: #e0e0e0; }
+        .add-square {
+            background: #1a1a1a;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+        }
+        .add-square:active { background: #333; }
+        .add-square svg { width: 22px; height: 22px; stroke: white; stroke-width: 1.5; stroke-linecap: round; }
+        #weekSelectorModal .modal-content { padding: 16px; }
+        .view-schedule-modal .modal-content { max-width: 360px; max-height: 70vh; }
+        .view-schedule-modal .course-day-list { max-height: 160px; }
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 1001; padding: 20px; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; border-radius: 24px; padding: 24px; width: 100%; max-width: 320px; max-height: 80vh; overflow-y: auto; position: relative; }
+        .input-clean { width: 100%; border: none; border-bottom: 1px solid #e5e5e5; padding: 8px 0; font-size: 14px; outline: none; margin-bottom: 12px; background: transparent; }
+        .btn-primary { width: 100%; padding: 12px; background: #1a1a1a; color: white; border: none; border-radius: 12px; font-size: 14px; cursor: pointer; margin-top: 8px; }
+        .btn-text { background: none; border: none; color: #999; font-size: 13px; cursor: pointer; width: 100%; padding: 8px; margin-top: 8px; }
+        .max-w-md { max-width: 390px; margin: 0 auto; }
+        .px-4 { padding-left: 16px; padding-right: 16px; }
+        body {
+            font-size: 15px;
+            font-family: "方正姚体", "华文中宋", "STZhongsong", "华文楷书", "Noto Serif SC", serif;
+            background-color: #f0f0f0;
+            color: #1a1a1a;
+            line-height: 1.5;
+            overflow-x: hidden;
+            min-height: 100dvh;
+        }
+        #appRoot {
+            max-width: 390px;
+            min-height: 100dvh;
+            margin: 0 auto;
+            background: #fafafa;
+            position: relative;
+            box-shadow: 0 0 40px rgba(0,0,0,0.12);
+            padding-bottom: env(safe-area-inset-bottom, 16px);
+            padding-top: 0;
+        }
+        /* 灵动岛 - 顶部间距明显增大，不贴顶 */
+        .island-bar {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin: 28px 0 24px 0;
+            background: #1a1a1a;
+            border-radius: 24px;
+            padding: 6px 16px;
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            user-select: none;
+            cursor: pointer;
+        }
+        .island-section { flex: 1; display: flex; align-items: center; }
+        .island-left { justify-content: flex-start; }
+        .island-center { justify-content: center; }
+        .island-right { justify-content: flex-end; }
+        .island-time { font-size: 15px; font-weight: 500; letter-spacing: 0.5px; }
+        .island-user { font-size: 14px; font-weight: 500; cursor: pointer; padding: 4px 8px; border-radius: 12px; transition: background 0.2s; max-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .island-user:hover { background: rgba(255,255,255,0.1); }
+        .island-date { font-size: 13px; opacity: 0.9; }
+        .memo-list { margin-top: 8px; max-height: 240px; overflow-y: auto; }
+        .memo-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
+        .memo-text { flex: 1; font-size: 14px; word-break: break-word; padding-right: 12px; }
+        .add-memo-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; background: #f5f5f5; border-radius: 50%; cursor: pointer; font-size: 20px; font-weight: 300; color: #1a1a1a; transition: background 0.2s; }
+        .add-memo-btn:hover { background: #e0e0e0; }
+        .memo-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+
+        /* 倒计时全屏遮罩 */
+        #countdownOverlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #0d0d0d;
+            z-index: 9999;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            user-select: none;
+        }
+        #countdownOverlay.active { display: flex; }
+        .cd-task-name {
+            font-family: "方正姚体","华文中宋","STZhongsong",serif;
+            font-size: 15px;
+            color: rgba(255,255,255,0.38);
+            letter-spacing: 0.12em;
+            margin-bottom: 36px;
+        }
+        .cd-ring-wrap {
+            position: relative;
+            width: 220px;
+            height: 220px;
+        }
+        .cd-ring-svg {
+            width: 220px;
+            height: 220px;
+            transform: rotate(-90deg);
+        }
+        .cd-ring-bg { fill: none; stroke: rgba(255,255,255,0.08); stroke-width: 6; }
+        .cd-ring-progress { fill: none; stroke: white; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+        .cd-time-center {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: none;
+            z-index: 2;
+        }
+        .cd-time-display {
+            font-family: "仿宋","FangSong","STFangsong",serif;
+            font-size: 52px;
+            line-height: 1;
+            letter-spacing: 0.05em;
+        }
+        .cd-time-label {
+            font-size: 10px;
+            color: rgba(255,255,255,0.35);
+            margin-top: 7px;
+            letter-spacing: 0.1em;
+        }
+        .cd-phase-label {
+            font-size: 12px;
+            color: rgba(255,255,255,0.45);
+            margin-top: 30px;
+            letter-spacing: 0.07em;
+        }
+        .cd-hint {
+            font-size: 10px;
+            color: rgba(255,255,255,0.18);
+            margin-top: 12px;
+            letter-spacing: 0.05em;
+            min-height: 16px;
+        }
+        .cd-exit-count {
+            font-size: 11px;
+            color: rgba(255,120,80,0.7);
+            margin-top: 6px;
+            letter-spacing: 0.05em;
+            min-height: 16px;
+        }
+        .cd-choice-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(8,12,16,0.94);
+            z-index: 10000;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+        .cd-choice-modal.active { display: flex; }
+        .cd-choice-title {
+            font-family: "方正姚体","华文中宋","STZhongsong",serif;
+            font-size: 20px;
+            margin-bottom: 8px;
+            letter-spacing: 0.1em;
+        }
+        .cd-choice-sub {
+            font-size: 12px;
+            color: rgba(255,255,255,0.38);
+            margin-bottom: 44px;
+            letter-spacing: 0.04em;
+        }
+        .cd-btn-group { display: flex; gap: 14px; }
+        .cd-btn {
+            padding: 13px 30px;
+            border-radius: 14px;
+            font-size: 14px;
+            font-family: "方正姚体","华文中宋","STZhongsong",serif;
+            border: none;
+            cursor: pointer;
+            letter-spacing: 0.07em;
+            transition: opacity 0.2s;
+        }
+        .cd-btn:active { opacity: 0.65; }
+        .cd-btn-abort { background: rgba(255,255,255,0.07); color: rgba(255,100,80,0.85); border: 1px solid rgba(255,100,80,0.25); }
+        .cd-btn-continue { background: rgba(255,255,255,0.95); color: #0d0d0d; }
+        .cd-config-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.55);
+            z-index: 10000;
+            align-items: center;
+            justify-content: center;
+        }
+        .cd-config-modal.active { display: flex; }
+        .cd-config-box {
+            background: white;
+            border-radius: 24px;
+            padding: 28px 24px 20px;
+            width: calc(100% - 48px);
+            max-width: 320px;
+        }
+        .cd-config-title {
+            font-family: "方正姚体","华文中宋","STZhongsong",serif;
+            font-size: 16px;
+            color: #1a1a1a;
+            margin-bottom: 6px;
+            letter-spacing: 0.06em;
+        }
+        .cd-config-sub {
+            font-size: 11px;
+            color: #aaa;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+        .cd-config-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+        .cd-config-label {
+            font-size: 13px;
+            color: #555;
+        }
+        .cd-config-input {
+            width: 80px;
+            border: none;
+            border-bottom: 1px solid #e0e0e0;
+            text-align: right;
+            font-size: 14px;
+            padding: 4px 6px;
+            outline: none;
+            color: #1a1a1a;
+            font-family: "仿宋","FangSong","STFangsong",serif;
+            background: transparent;
+        }
+        .cd-config-unit { font-size: 11px; color: #aaa; margin-left: 4px; }
+        .cd-config-reset {
+            font-size: 11px;
+            color: #bbb;
+            text-align: center;
+            margin-top: 4px;
+            cursor: pointer;
+            padding: 4px;
+        }
+        .cd-config-reset:active { color: #888; }
+        .task-text.overdue { color: #e05555 !important; }
+        /* 统一的空状态样式 */
+        .empty-schedule-placeholder {
+            text-align: center;
+            color: #aaa;
+            padding: 12px 0;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+<div id="appRoot">
+<div class="max-w-md mx-auto px-4" id="mainPage">
+    <!-- 灵动岛 - 顶部间距明显增大 -->
+    <div class="island-bar" id="islandBar">
+        <div class="island-section island-left"><div class="island-time" id="clockTime" ondblclick="showResetConfirm()">12:34</div></div>
+        <div class="island-section island-center"><div class="island-user" id="userNameDisplay" onclick="changeUserName()">User</div></div>
+        <div class="island-section island-right"><div class="island-date" id="clockDate">4月20日</div></div>
+    </div>
+
+    <!-- 固定日程 / 课程表 -->
+    <section class="schedule-card">
+        <div class="schedule-header-row"><div style="width:24px;"></div><div style="display:flex; gap:0; flex:1; justify-content:center;"><span id="scheduleTabFixed" class="schedule-header-center" onclick="switchScheduleTab('fixed')">固定日程</span><span style="color:#ddd;">|</span><span id="scheduleTabCourse" class="schedule-header-center" onclick="switchScheduleTab('course')" style="opacity:0.4;">课程表</span></div><div class="btn-plus" id="schedulePlusBtn" onclick="openModal('scheduleModal')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div></div>
+        <div id="scheduleFixedView" class="schedule-container-3row"></div>
+        <div id="scheduleCourseView" style="display:none;"></div>
+    </section>
+
+    <!-- 本日剩余 -->
+    <section class="panel-card">
+        <div class="time-label-row">
+            <div class="time-label-placeholder"></div>
+            <span class="time-label-text" id="timeLabel">本日剩余</span>
+            <svg onclick="switchTimeMode()" class="icon-switch" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </div>
+        <div class="time-display"><div class="time-big-new" id="timeDisplay">22<span class="time-unit">h</span>31<span class="time-unit">min</span></div><div class="time-sub" id="timeSub">还剩 52%</div></div>
+    </section>
+
+    <!-- To Do -->
+    <section class="panel-card"><div class="todo-header-row"><span class="todo-title-bold">To Do</span><span class="todo-stats" id="todoHeaderText">共0件事</span><div class="btn-plus" onclick="openModal('todoModal')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div></div><div class="scroll-container-3row" id="todoContainer"></div></section>
+
+    <!-- 双栏：食谱+每日必做 -->
+    <div class="dual-panel"><div class="panel-half"><div class="card-header"><span class="card-title">今日食谱</span><div class="btn-plus" onclick="openModal('mealModal')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div></div><div class="scroll-container-3row" id="mealContainer"></div></div><div class="panel-half"><div class="card-header"><span class="card-title">每日必做</span><div class="btn-plus" onclick="openModal('habitModal')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div></div><div class="scroll-container-3row" id="habitContainer"></div></div></div>
+
+    <!-- 时间透视 + 日历 -->
+    <div class="merged-planner-card" id="mergedPlannerCard">
+        <div class="planner-view" id="timeAnalysisView"><div class="timeanalysis-view-content"><div class="analysis-title">时间透视</div><div class="time-grid-wrapper"><div class="time-grid-inner"><div class="time-marker-left" id="wakeTime" onclick="openWakeTimeConfig()">08:00</div><div class="time-grid" id="timeGrid"></div><div class="time-marker-right" id="sleepTime" onclick="openSleepTimeConfig()">22:00</div></div></div><div class="block-legend"><div class="legend-item"><div class="legend-dot block-busy"></div><span>固定日程</span></div><div class="legend-item"><div class="legend-dot block-free"></div><span>自由时间</span></div></div><div class="insight-text" id="insightText">加载中...</div></div></div>
+        <div class="planner-view" id="calendarView" style="display:none;"><div class="calendar-view-content"><div class="calendar-title"><div class="calendar-title-left"><span class="calendar-title-en" id="calendarTitleEn">APR</span><span class="calendar-title-zh" id="calendarTitleZh">四月</span></div><span class="calendar-title-year" id="calendarTitleYear">2026</span></div><div class="calendar-header-row"><div class="calendar-day-header">日</div><div class="calendar-day-header">一</div><div class="calendar-day-header">二</div><div class="calendar-day-header">三</div><div class="calendar-day-header">四</div><div class="calendar-day-header">五</div><div class="calendar-day-header">六</div></div><div class="calendar-grid" id="calendarGrid"></div></div></div>
+    </div>
+    <div style="height:20px;"></div>
+</div>
+
+<!-- 以下模态框及脚本与原逻辑完全一致，仅新增睡觉时间自动清零功能，并统一课程表空状态样式 -->
+<div id="scheduleModal" class="modal"><div class="modal-content"><h3>添加固定日程</h3><input id="scheduleName" class="input-clean" placeholder="日程名称"><div class="input-row"><input type="time" id="scheduleStart" class="input-clean"><span>-</span><input type="time" id="scheduleEnd" class="input-clean"></div><button class="btn-primary" onclick="saveSchedule()">添加</button><button class="btn-text" onclick="closeModal('scheduleModal')">取消</button></div></div>
+<div id="mealModal" class="modal"><div class="modal-content"><h3>今日食谱</h3><input id="breakfastInput" class="input-clean" placeholder="早餐"><input id="lunchInput" class="input-clean" placeholder="午餐"><input id="dinnerInput" class="input-clean" placeholder="晚餐"><button class="btn-primary" onclick="saveMeals()">保存</button><button class="btn-text" onclick="closeModal('mealModal')">取消</button></div></div>
+<div id="habitModal" class="modal"><div class="modal-content"><h3>添加习惯</h3><input id="habitInput" class="input-clean" placeholder="习惯名称"><input id="habitTime" class="input-clean" placeholder="分钟" type="number"><button class="btn-primary" onclick="saveHabit()">添加</button><button class="btn-text" onclick="closeModal('habitModal')">取消</button></div></div>
+<div id="todoModal" class="modal"><div class="modal-content"><h3>添加任务</h3><input id="todoInput" class="input-clean" placeholder="任务"><div class="input-row"><input id="minTime" placeholder="最少分钟" class="input-clean"><span>-</span><input id="maxTime" placeholder="最多分钟" class="input-clean"></div><button class="btn-primary" onclick="saveTodo()">添加</button><button class="btn-text" onclick="closeModal('todoModal')">取消</button></div></div>
+<div id="courseModal" class="modal"><div class="modal-content"><h3>添加课程</h3><select id="courseDay" class="input-clean"><option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option><option value="5">周五</option><option value="6">周六</option><option value="0">周日</option></select><div><input type="time" id="courseStart" class="input-clean"><input type="time" id="courseEnd" class="input-clean"></div><input id="courseName" placeholder="课程名称" class="input-clean"><input id="courseLocation" placeholder="地点" class="input-clean"><button class="btn-primary" onclick="saveCourse()">添加</button><button class="btn-text" onclick="closeModal('courseModal')">取消</button></div></div>
+<div id="userModal" class="modal"><div class="modal-content"><h3>更改名字</h3><input id="userNameInput" maxlength="15" class="input-clean"><button class="btn-primary" onclick="saveUserName()">保存</button><button class="btn-text" onclick="closeModal('userModal')">取消</button></div></div>
+<div id="wakeTimeModal" class="modal"><div class="modal-content"><h3>起床时间</h3><input id="wakeTimeInput" type="number" placeholder="0-23" class="input-clean"><button class="btn-primary" onclick="saveWakeTime()">保存</button><button class="btn-text" onclick="closeModal('wakeTimeModal')">取消</button></div></div>
+<div id="sleepTimeModal" class="modal"><div class="modal-content"><h3>入睡时间</h3><input id="sleepTimeInput" type="number" placeholder="0-23" class="input-clean"><button class="btn-primary" onclick="saveSleepTime()">保存</button><button class="btn-text" onclick="closeModal('sleepTimeModal')">取消</button></div></div>
+<div id="weekSelectorModal" class="modal"><div class="modal-content" style="max-width:300px;"><div class="week-grid" id="weekGridContainer"></div></div></div>
+<div id="viewScheduleModal" class="modal view-schedule-modal"><div class="modal-content" style="max-width:360px;"><h3 id="viewScheduleTitle">周一课表</h3><div id="viewScheduleList" class="course-day-list"></div><button class="btn-text" onclick="closeModal('viewScheduleModal')">关闭</button></div></div>
+<div id="courseFormModal" class="modal"><div class="modal-content"><h3 id="courseFormTitle">添加课程</h3><input type="hidden" id="editCourseId"><select id="courseWeekday" class="input-clean"><option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option><option value="5">周五</option><option value="6">周六</option><option value="0">周日</option></select><div class="input-row"><input type="time" id="courseStartTime" class="input-clean"><span>-</span><input type="time" id="courseEndTime" class="input-clean"></div><input id="courseNameInput" class="input-clean" placeholder="课程名称"><input id="courseLocationInput" class="input-clean" placeholder="教学楼/教室"><button class="btn-primary" onclick="saveCourseFromForm()">保存</button><button class="btn-text" onclick="closeModal('courseFormModal')">取消</button></div></div>
+<div id="memoModal" class="modal"><div class="modal-content"><div class="memo-header"><h3 id="memoDateTitle">日期</h3><div class="add-memo-btn" id="addMemoBtn">+</div></div><div id="memoListContainer" class="memo-list"></div><button class="btn-text" onclick="closeModal('memoModal')">关闭</button></div></div>
+<div class="cd-config-modal" id="resetConfirmModal"><div class="cd-config-box" style="text-align:center;"><div class="cd-config-title" style="margin-bottom:10px;">恢复默认？</div><div style="font-size:12px;color:#aaa;line-height:1.8;margin-bottom:24px;">所有数据将清空并恢复初始状态<br>此操作不可撤销</div><div style="display:flex;gap:12px;"><button class="cd-btn cd-btn-abort" style="flex:1;padding:12px 0;" onclick="closeModal('resetConfirmModal')">取消</button><button class="cd-btn cd-btn-continue" style="flex:1;padding:12px 0;" onclick="doResetToDefault()">确认恢复</button></div></div></div>
+<div id="countdownOverlay"><div class="cd-task-name" id="cdTaskName">写作业</div><div class="cd-ring-wrap"><svg class="cd-ring-svg" viewBox="0 0 220 220"><circle class="cd-ring-bg" cx="110" cy="110" r="96"/><circle class="cd-ring-progress" id="cdRingProgress" cx="110" cy="110" r="96"/></svg><div class="cd-time-center"><div class="cd-time-display" id="cdTimeDisplay">04:00</div><div class="cd-time-label" id="cdTimeLabel">启动阶段</div></div></div><div class="cd-phase-label" id="cdPhaseLabel">第一阶段 · 飞轮启动</div><div class="cd-hint" id="cdHint">连续点击空白处5次可强制退出</div><div class="cd-exit-count" id="cdExitCount"></div></div>
+<div class="cd-choice-modal" id="cdChoiceModal"><div class="cd-choice-title" id="cdChoiceTitle">飞轮已启动！</div><div class="cd-choice-sub" id="cdChoiceSub">继续完成剩余任务</div><div class="cd-btn-group"><button class="cd-btn cd-btn-abort" onclick="cdAbortTask()">放弃任务</button><button class="cd-btn cd-btn-continue" onclick="cdContinueTask()">继续任务</button></div></div>
+<div class="cd-config-modal" id="cdConfigModal"><div class="cd-config-box"><div class="cd-config-title">倒计时偏好设置</div><div class="cd-config-row" style="margin-top:20px;"><span class="cd-config-label">第一次倒计时</span><div style="display:flex;align-items:center;"><input class="cd-config-input" id="cfgPhase1" type="number" min="1" placeholder="自动"><span class="cd-config-unit">分钟</span></div></div><div class="cd-config-row"><span class="cd-config-label">可提前结束时长</span><div style="display:flex;align-items:center;"><input class="cd-config-input" id="cfgEarlyAt" type="number" min="1" placeholder="自动"><span class="cd-config-unit">分钟后</span></div></div><button class="btn-primary" onclick="saveCdConfig()" style="margin-top:8px;">保存</button><div class="cd-config-reset" onclick="resetCdConfig()">恢复系统默认</div><button class="btn-text" onclick="document.getElementById('cdConfigModal').classList.remove('active')">取消</button></div></div>
+
+<script>
+    // 完整功能脚本，新增睡觉时间自动清零及统一课程表空状态样式
+    let CONFIG = { wakeTime: 8, sleepTime: 22 };
+    let data = { schedule: [], courses: [], meals: { breakfast: '', lunch: '', dinner: '', completed: { breakfast: false, lunch: false, dinner: false } }, habits: [], todos: [], calendarEvents: {} };
+    let userName = localStorage.getItem('userName') || 'User';
+    let currentScheduleTab = 'fixed';
+    let currentViewIndex = 0;
+    let timeMode = 'day';
+    const DELETE_ICON_SVG = `<svg viewBox="0 0 10 10" fill="none" stroke="#1a1a1a" stroke-width="1.2"><line x1="1.5" y1="1.5" x2="8.5" y2="8.5"/><line x1="8.5" y1="1.5" x2="1.5" y2="8.5"/></svg>`;
+    let currentMemoDate = null;
+    let currentSwipeItem = null;
+
+    // 新增：睡觉时间自动清零相关变量
+    let lastClearDate = localStorage.getItem('lastClearDate') || '';
+
+    function saveData() { localStorage.setItem('plannerData', JSON.stringify(data)); localStorage.setItem('timeConfig', JSON.stringify(CONFIG)); }
+    function loadData() { const saved = localStorage.getItem('plannerData'); if(saved) { data = JSON.parse(saved); if(!data.calendarEvents) data.calendarEvents = {}; if(!data.meals.completed) data.meals.completed = { breakfast: false, lunch: false, dinner: false }; if(!data.courses) data.courses = []; } }
+    function loadTimeConfig() { const s=localStorage.getItem('timeConfig'); if(s){const p=JSON.parse(s); CONFIG.wakeTime=p.wakeTime||8; CONFIG.sleepTime=p.sleepTime||22;} }
+    function initDemoData() { if(data.todos && data.todos.length) return; data.schedule = [{id:1, name:'晨会', start:'09:00', end:'09:30'}]; data.meals = { breakfast:'燕麦', lunch:'沙拉', dinner:'', completed:{breakfast:false,lunch:false,dinner:false} }; data.habits = [{id:2, text:'阅读', time:30, done:false}]; data.todos = [{id:3, text:'写报告', minTime:30, maxTime:60, done:false}]; data.courses = [{ id:10, day:1, start:'10:00', end:'12:00', name:'高等数学', location:'A101' }]; saveData(); }
+    function showResetConfirm() { document.getElementById('resetConfirmModal').classList.add('active'); }
+    function doResetToDefault() { userName = 'User'; localStorage.setItem('userName', userName); document.getElementById('userNameDisplay').innerText = userName; data.schedule = [{ id: Date.now(), name: '早上好', start: '08:00', end: '09:00' }]; data.courses = []; data.todos = [{ id: Date.now() + 1, text: '吃早餐', minTime: 25, maxTime: 30, done: false }]; data.meals = { breakfast: '', lunch: '', dinner: '', completed: { breakfast: false, lunch: false, dinner: false } }; data.habits = [{ id: Date.now() + 2, text: '休息', time: 25, done: false }]; data.calendarEvents = {}; CONFIG.wakeTime = 8; CONFIG.sleepTime = 22; lastClearDate = ''; localStorage.setItem('lastClearDate', ''); saveData(); renderAll(); updateTime(); document.getElementById('resetConfirmModal').classList.remove('active'); }
+    function renderAll() { syncCoursesToSchedule(); renderSchedule(); renderMeals(); renderHabits(); renderTodos(); renderCalendar(); renderTimeGrid(); if(currentScheduleTab === 'course') renderTodayCourses(); updateTodoStats(); }
+    function syncCoursesToSchedule() { data.schedule = data.schedule.filter(s => !s._fromCourse); const todayDow = new Date().getDay(); (data.courses || []).filter(c => parseInt(c.day) === todayDow).forEach(c => { data.schedule.push({id:'c_'+c.id, name:c.name, start:c.start, end:c.end, _fromCourse:true}); }); }
+    function renderSchedule() { const cont = document.getElementById('scheduleFixedView'); cont.innerHTML = ''; const fixedOnly = data.schedule.filter(s => !s._fromCourse); if(!fixedOnly.length){ cont.innerHTML = '<div class="empty-schedule-placeholder">暂无固定日程</div>'; return; } fixedOnly.slice(0,5).forEach(s => { const div = document.createElement('div'); div.className = 'swipe-item'; div.innerHTML = `<div class="swipe-content schedule-item-flat"><div class="schedule-time-col"><span class="schedule-time-start">${s.start}</span><div class="time-connector"></div><span class="schedule-time-end">${s.end}</span></div><span class="schedule-name">${s.name}</span><span class="schedule-duration">30<span class="min-label">min</span></span></div><div class="swipe-delete"><div class="delete-icon">${DELETE_ICON_SVG}</div></div>`; cont.appendChild(div); initSwipe(div, () => { data.schedule = data.schedule.filter(i => i.id !== s.id); saveData(); renderAll(); }); }); }
+    // 修改课程表空状态样式，与固定日程完全一致
+    function renderTodayCourses() { const container = document.getElementById('scheduleCourseView'); const today = new Date().getDay(); const todayCourses = (data.courses || []).filter(c => parseInt(c.day) === today).sort((a,b)=>a.start.localeCompare(b.start)); if(todayCourses.length === 0){ container.innerHTML = '<div class="empty-schedule-placeholder">今日无课程安排</div>'; return; } const wrapper = document.createElement('div'); wrapper.className = 'course-day-list'; todayCourses.forEach(course => { const item = document.createElement('div'); item.className = 'swipe-item'; item.innerHTML = `<div class="swipe-content course-item-new" onclick="openCourseDetailForEdit(${course.id})"><div class="schedule-time-col"><span class="schedule-time-start">${course.start}</span><div class="time-connector"></div><span class="schedule-time-end">${course.end}</span></div><span class="schedule-name">${escapeHtml(course.name)}</span><span class="course-location-right">${escapeHtml(course.location)}</span></div><div class="swipe-delete"><div class="delete-icon">${DELETE_ICON_SVG}</div></div>`; wrapper.appendChild(item); initSwipe(item, () => { data.courses = data.courses.filter(c => c.id !== course.id); saveData(); renderTodayCourses(); syncCoursesToSchedule(); renderTimeGrid(); }); }); container.innerHTML = ''; container.appendChild(wrapper); }
+    function openCourseDetailForEdit(id) { const course = data.courses.find(c => c.id === id); if(!course) return; document.getElementById('editCourseId').value = id; document.getElementById('courseWeekday').value = course.day; document.getElementById('courseStartTime').value = course.start; document.getElementById('courseEndTime').value = course.end; document.getElementById('courseNameInput').value = course.name; document.getElementById('courseLocationInput').value = course.location; document.getElementById('courseFormTitle').innerText = '编辑课程'; openModal('courseFormModal'); }
+    function saveCourseFromForm() { const id = document.getElementById('editCourseId').value; const day = parseInt(document.getElementById('courseWeekday').value); const start = document.getElementById('courseStartTime').value; const end = document.getElementById('courseEndTime').value; const name = document.getElementById('courseNameInput').value.trim(); const location = document.getElementById('courseLocationInput').value.trim(); if(!start || !end || !name) return; if(id) { const idx = data.courses.findIndex(c => c.id == id); if(idx !== -1) data.courses[idx] = { ...data.courses[idx], day, start, end, name, location }; } else { data.courses.push({ id: Date.now(), day, start, end, name, location }); } saveData(); renderTodayCourses(); syncCoursesToSchedule(); renderTimeGrid(); closeModal('courseFormModal'); }
+    function openWeekSelector() { const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']; const grid = document.getElementById('weekGridContainer'); grid.innerHTML = ''; for(let i=0;i<7;i++){ const dayNum = i+1===7?0:i+1; const div = document.createElement('div'); div.className = 'week-square'; div.textContent = weekdays[i]; div.setAttribute('data-day', dayNum); div.onclick = (e) => { const weekdayNum = parseInt(div.getAttribute('data-day')); const weekdaysName = ['周日','周一','周二','周三','周四','周五','周六']; const coursesOfDay = (data.courses || []).filter(c => parseInt(c.day) === weekdayNum).sort((a,b)=>a.start.localeCompare(b.start)); document.getElementById('viewScheduleTitle').innerText = weekdaysName[weekdayNum] + '课表'; const listDiv = document.getElementById('viewScheduleList'); listDiv.innerHTML = ''; if(coursesOfDay.length === 0) listDiv.innerHTML = '<div class="empty-schedule-placeholder">暂无课程</div>'; else coursesOfDay.forEach(c => { const item = document.createElement('div'); item.className = 'swipe-item'; item.innerHTML = `<div class="swipe-content course-item-new" style="cursor:pointer;" onclick="openCourseDetailForEdit(${c.id}); closeModal('viewScheduleModal');"><div class="schedule-time-col"><span class="schedule-time-start">${c.start}</span><div class="time-connector"></div><span class="schedule-time-end">${c.end}</span></div><span class="schedule-name">${escapeHtml(c.name)}</span><span class="course-location-right">${escapeHtml(c.location)}</span></div><div class="swipe-delete"><div class="delete-icon">${DELETE_ICON_SVG}</div></div>`; listDiv.appendChild(item); initSwipe(item, () => { data.courses = data.courses.filter(co => co.id !== c.id); saveData(); renderTodayCourses(); syncCoursesToSchedule(); renderTimeGrid(); closeModal('viewScheduleModal'); }); }); openModal('viewScheduleModal'); }; grid.appendChild(div); } const addDiv = document.createElement('div'); addDiv.className = 'week-square add-square'; addDiv.innerHTML = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="1.8" stroke-linecap="round"><line x1="12" y1="4" x2="12" y2="20"/><line x1="4" y1="12" x2="20" y2="12"/></svg>`; addDiv.onclick = () => { document.getElementById('editCourseId').value = ''; document.getElementById('courseWeekday').value = '1'; document.getElementById('courseStartTime').value = ''; document.getElementById('courseEndTime').value = ''; document.getElementById('courseNameInput').value = ''; document.getElementById('courseLocationInput').value = ''; document.getElementById('courseFormTitle').innerText = '添加课程'; closeModal('weekSelectorModal'); openModal('courseFormModal'); }; grid.appendChild(addDiv); openModal('weekSelectorModal'); }
+    function renderMeals() { const c = document.getElementById('mealContainer'); c.innerHTML = ''; const meals = [{key:'breakfast',label:'晨',text:data.meals.breakfast},{key:'lunch',label:'午',text:data.meals.lunch},{key:'dinner',label:'暮',text:data.meals.dinner}]; meals.forEach(meal => { const div = document.createElement('div'); div.className = 'swipe-item'; div.innerHTML = `<div class="swipe-content meal-item"><input type="checkbox" class="checkbox-line meal-checkbox" ${data.meals.completed[meal.key]?'checked':''} onchange="toggleMealComplete('${meal.key}', this)"><span class="meal-label">${meal.label}</span><span class="meal-text ${data.meals.completed[meal.key]?'done':''}">${meal.text||''}</span></div><div class="swipe-delete"><div class="delete-icon">${DELETE_ICON_SVG}</div></div>`; c.appendChild(div); initSwipe(div, () => { data.meals[meal.key] = ''; data.meals.completed[meal.key] = false; saveData(); renderMeals(); }); }); }
+    function toggleMealComplete(key, chk) { data.meals.completed[key] = chk.checked; saveData(); renderMeals(); }
+    function renderHabits() { const c = document.getElementById('habitContainer'); c.innerHTML = ''; data.habits.slice(0,5).forEach(h => { const div = document.createElement('div'); div.className = 'swipe-item' + (h.done ? ' row-done' : ''); div.innerHTML = `<div class="swipe-content habit-item"><span class="habit-name ${h.done?'done':''}">${h.text}</span><div class="habit-right-group"><span class="habit-time">${h.time}<span class="min-label">min</span></span><input type="checkbox" class="checkbox-line" ${h.done?'checked':''} onchange="toggleHabit(${h.id},this)"></div></div><div class="swipe-delete"><div class="delete-icon">${DELETE_ICON_SVG}</div></div>`; c.appendChild(div); initSwipe(div, () => { data.habits = data.habits.filter(i=>i.id!==h.id); saveData(); renderAll(); }); }); }
+    function renderTodos() { const c = document.getElementById('todoContainer'); c.innerHTML = ''; data.todos.forEach(t => { const div = document.createElement('div'); div.className = 'swipe-item' + (t.done ? ' row-done' : ''); const textClass = t.done ? 'done' : (t.overdue ? 'overdue' : ''); div.innerHTML = `<div class="swipe-content todo-item"><span class="task-text ${textClass}">${t.text}</span><div class="todo-right-group"><span class="item-right">${t.minTime}-${t.maxTime}<span class="min-label">min</span></span><input type="checkbox" class="checkbox-line" ${t.done?'checked':''} onchange="toggleTodo(${t.id},this)"></div></div><div class="swipe-delete"><div class="delete-icon">${DELETE_ICON_SVG}</div></div>`; c.appendChild(div); initSwipe(div, () => { data.todos = data.todos.filter(i=>i.id!==t.id); saveData(); renderAll(); }); }); updateTodoStats(); }
+    function updateTodoStats(){ let total=0; data.todos.forEach(t=>total+=t.maxTime); document.getElementById('todoHeaderText').innerHTML=`共${data.todos.length}件事，最多${total}<span class="min-label">min</span>`; }
+    function toggleHabit(id,chk){ const h=data.habits.find(i=>i.id===id); if(h){ h.done=chk.checked; saveData(); const si=chk.closest('.swipe-item'); if(si) si.classList.toggle('row-done',h.done); const nm=chk.closest('.habit-item')?.querySelector('.habit-name'); if(nm) nm.classList.toggle('done',h.done); } }
+    function toggleTodo(id,chk){ const t=data.todos.find(i=>i.id===id); if(t){ t.done=chk.checked; saveData(); const si=chk.closest('.swipe-item'); if(si) si.classList.toggle('row-done',t.done); const tx=chk.closest('.todo-item')?.querySelector('.task-text'); if(tx) tx.classList.toggle('done',t.done); } }
+    function saveSchedule(){ const name=document.getElementById('scheduleName').value, start=document.getElementById('scheduleStart').value, end=document.getElementById('scheduleEnd').value; if(name&&start&&end){data.schedule.push({id:Date.now(),name,start,end});saveData();renderAll();closeModal('scheduleModal');}}
+    function saveHabit(){ const txt=document.getElementById('habitInput').value, time=parseInt(document.getElementById('habitTime').value)||10; if(txt){data.habits.push({id:Date.now(),text:txt,time,done:false});saveData();renderAll();closeModal('habitModal');}}
+    function saveTodo(){ const txt=document.getElementById('todoInput').value, min=parseInt(document.getElementById('minTime').value)||5, max=parseInt(document.getElementById('maxTime').value)||15; if(txt){ const newTodo={id:Date.now(),text:txt,minTime:min,maxTime:max,done:false}; data.todos.unshift(newTodo); saveData();renderAll();closeModal('todoModal');}}
+    function saveCourse(){ const day = document.getElementById('courseDay').value, start = document.getElementById('courseStart').value, end = document.getElementById('courseEnd').value, name = document.getElementById('courseName').value.trim(), loc = document.getElementById('courseLocation').value.trim(); if(name && start && end){ data.courses.push({ id: Date.now(), day: parseInt(day), start, end, name, location: loc }); saveData(); renderAll(); closeModal('courseModal'); } }
+    function saveMeals() { data.meals.breakfast = document.getElementById('breakfastInput').value; data.meals.lunch = document.getElementById('lunchInput').value; data.meals.dinner = document.getElementById('dinnerInput').value; saveData(); renderMeals(); closeModal('mealModal'); }
+    function switchScheduleTab(tab){ currentScheduleTab=tab; const fixedView=document.getElementById('scheduleFixedView'), courseView=document.getElementById('scheduleCourseView'); const fixedTab = document.getElementById('scheduleTabFixed'), courseTab = document.getElementById('scheduleTabCourse'); if(tab==='fixed'){ fixedView.style.display=''; courseView.style.display='none'; fixedTab.style.opacity='1'; courseTab.style.opacity='0.4'; document.getElementById('schedulePlusBtn').onclick=()=>openModal('scheduleModal'); } else { fixedView.style.display='none'; courseView.style.display=''; fixedTab.style.opacity='0.4'; courseTab.style.opacity='1'; document.getElementById('schedulePlusBtn').onclick=openWeekSelector; renderTodayCourses(); } }
+    function openModal(id){ document.getElementById(id).classList.add('active'); }
+    function closeModal(id){ document.getElementById(id).classList.remove('active'); }
+    function changeUserName(){ openModal('userModal'); document.getElementById('userNameInput').value=userName; }
+    function saveUserName(){ const val=document.getElementById('userNameInput').value.trim(); if(val) userName=val; localStorage.setItem('userName',userName); document.getElementById('userNameDisplay').innerText=userName; closeModal('userModal'); }
+    function switchTimeMode(){ const modes=['day','week','ten-day','month','year']; const idx=modes.indexOf(timeMode); timeMode=modes[(idx+1)%modes.length]; updateTime(); }
+    function updateTime(){ const now = new Date(); let label = '', percent = 0; if(timeMode === 'day'){ const endOfDay = new Date(); endOfDay.setHours(24,0,0,0); const remainMs = endOfDay - now; const remainHours = remainMs / 3600000; label = '本日剩余'; percent = Math.round((remainHours / 24) * 100); const totalMinutes = remainHours * 60; if(totalMinutes < 60){ const mins = Math.floor(totalMinutes); document.getElementById('timeDisplay').innerHTML = `${mins}<span class="time-unit">min</span>`; } else { const hours = Math.floor(remainHours); const mins = Math.floor((remainHours - hours) * 60); document.getElementById('timeDisplay').innerHTML = `${hours}<span class="time-unit">h</span>${mins}<span class="time-unit">min</span>`; } } else if(timeMode === 'week'){ const nowDate = new Date(); const dayOfWeek = nowDate.getDay(); const lastDay = new Date(nowDate); if(dayOfWeek === 0) lastDay.setHours(23,59,59,999); else { lastDay.setDate(nowDate.getDate() + (7 - dayOfWeek)); lastDay.setHours(23,59,59,999); } const remainMs = lastDay - nowDate; const remainDays = remainMs / 86400000; let daysRemain = Math.floor(remainDays); if(daysRemain < 0) daysRemain = 0; label = '本周剩余'; percent = Math.round((remainDays / 7) * 100); document.getElementById('timeDisplay').innerHTML = `${daysRemain}<span class="day-unit">天</span>`; } else if(timeMode === 'ten-day'){ const dayOfMonth = now.getDate(); const start = Math.floor((dayOfMonth-1)/10) * 10 + 1; const lastDayOfDec = Math.min(start+9, new Date(now.getFullYear(), now.getMonth()+1, 0).getDate()); const endOfDec = new Date(now.getFullYear(), now.getMonth(), lastDayOfDec, 23, 59, 59, 999); const remainMs = endOfDec - now; const remainDays = remainMs / 86400000; let daysRemain = Math.ceil(remainDays); if(daysRemain < 0) daysRemain = 0; label = '十日剩余'; percent = Math.round((remainDays / 10) * 100); document.getElementById('timeDisplay').innerHTML = `${daysRemain}<span class="day-unit">天</span>`; } else if(timeMode === 'month'){ const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth()+1, 0); lastDayOfMonth.setHours(23,59,59,999); const remainMs = lastDayOfMonth - now; const remainDays = remainMs / 86400000; let daysRemain = Math.ceil(remainDays); if(daysRemain < 0) daysRemain = 0; label = '本月剩余'; percent = Math.round((remainDays / (new Date(now.getFullYear(), now.getMonth()+1, 0).getDate())) * 100); document.getElementById('timeDisplay').innerHTML = `${daysRemain}<span class="day-unit">天</span>`; } else if(timeMode === 'year'){ const endOfYear = new Date(now.getFullYear()+1, 0, 0, 23, 59, 59, 999); const remainMs = endOfYear - now; const remainDays = remainMs / 86400000; let daysRemain = Math.ceil(remainDays); if(daysRemain < 0) daysRemain = 0; label = '本年剩余'; percent = Math.round((remainDays / 365) * 100); document.getElementById('timeDisplay').innerHTML = `${daysRemain}<span class="day-unit">天</span>`; } document.getElementById('timeLabel').innerText = label; document.getElementById('timeSub').innerText = `还剩 ${percent}%`; 
+        // 每次更新时间时检查是否到达睡觉时间点并执行自动清零
+        checkAndClearAtBedtime(now);
+    }
+    
+    // 新增：到达睡觉时间后自动清空 todo、习惯、食谱（全部清空，非恢复默认）
+    function checkAndClearAtBedtime(now) {
+        const currentHour = now.getHours();
+        const currentMinute = now.getMinutes();
+        const todayStr = now.toISOString().slice(0,10);
+        // 当小时等于睡觉时间，且分钟在0~1之间（容忍闹钟误差），并且今天尚未清理过
+        if (currentHour === CONFIG.sleepTime && currentMinute <= 1 && lastClearDate !== todayStr) {
+            // 清空 todos
+            data.todos = [];
+            // 清空 habits
+            data.habits = [];
+            // 清空 meals 全部内容和完成状态
+            data.meals = { breakfast: '', lunch: '', dinner: '', completed: { breakfast: false, lunch: false, dinner: false } };
+            saveData();
+            // 重新渲染相关板块
+            renderTodos();
+            renderHabits();
+            renderMeals();
+            updateTodoStats();
+            // 记录已清理日期
+            lastClearDate = todayStr;
+            localStorage.setItem('lastClearDate', lastClearDate);
+        }
+    }
+    
+    function openWakeTimeConfig(){ document.getElementById('wakeTimeInput').value=CONFIG.wakeTime; openModal('wakeTimeModal'); }
+    function saveWakeTime(){ const v=parseInt(document.getElementById('wakeTimeInput').value); if(!isNaN(v) && v>=0 && v<=23){ CONFIG.wakeTime=v; saveData(); renderTimeGrid(); closeModal('wakeTimeModal'); } }
+    function openSleepTimeConfig(){ document.getElementById('sleepTimeInput').value=CONFIG.sleepTime; openModal('sleepTimeModal'); }
+    function saveSleepTime(){ const v=parseInt(document.getElementById('sleepTimeInput').value); if(!isNaN(v) && v>=0 && v<=23){ CONFIG.sleepTime=v; saveData(); renderTimeGrid(); closeModal('sleepTimeModal'); // 睡觉时间变更后，重置清理日期，避免当天错过清理
+        lastClearDate = ''; localStorage.setItem('lastClearDate', ''); } }
+    function renderTimeGrid() { const grid=document.getElementById('timeGrid'); if(!grid)return; document.getElementById('wakeTime').innerText = String(CONFIG.wakeTime).padStart(2,'0')+':00'; document.getElementById('sleepTime').innerText = String(CONFIG.sleepTime).padStart(2,'0')+':00'; const wake=CONFIG.wakeTime, sleep=CONFIG.sleepTime; let effectiveSleep=sleep; if(sleep<=wake) effectiveSleep=sleep+24; const totalHours=effectiveSleep-wake; grid.innerHTML=''; const slots = data.schedule.filter(s=>!s._fromCourse).map(s=>{ let sh = parseInt(s.start.split(':')[0])+parseInt(s.start.split(':')[1])/60; let eh = parseInt(s.end.split(':')[0])+parseInt(s.end.split(':')[1])/60; if(eh<=sh) eh+=24; return { start: sh, end: eh }; }); let busy=0, free=0; for(let h=0;h<totalHours;h++){ const hourStart = wake+h; const normalStart = hourStart % 24; const isBusy = slots.some(s => (normalStart >= s.start && normalStart < s.end) || (normalStart+1 > s.start && normalStart+1 <= s.end)); const block=document.createElement('div'); block.className=`time-block ${isBusy?'block-busy':'block-free'}`; block.style.width=(100/totalHours)+'%'; block.setAttribute('data-label',`${String(normalStart).padStart(2,'0')}:00`); if(isBusy) busy++; else free++; grid.appendChild(block); } document.getElementById('insightText').innerHTML = `剩余 ${free}小时可供自由支配，任务仅占 ${busy}小时`; }
+    function renderCalendar() { const grid = document.getElementById('calendarGrid'); if (!grid) return; const now = new Date(); const year = now.getFullYear(); const month = now.getMonth(); const today = now.getDate(); const monthNamesEn = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC']; const monthNamesZh = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月']; document.getElementById('calendarTitleEn').textContent = monthNamesEn[month]; document.getElementById('calendarTitleZh').textContent = monthNamesZh[month]; if (document.getElementById('calendarTitleYear')) document.getElementById('calendarTitleYear').textContent = year; const firstDay = new Date(year, month, 1); const daysInMonth = new Date(year, month + 1, 0).getDate(); const startDayOfWeek = firstDay.getDay(); grid.innerHTML = ''; for (let i = 0; i < startDayOfWeek; i++) { const empty = document.createElement('div'); empty.className = 'calendar-day empty'; grid.appendChild(empty); } for (let i = 1; i <= daysInMonth; i++) { const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`; const dayData = data.calendarEvents[dateKey] || { isRestDay: false, memos: [] }; const hasMemo = dayData.memos && dayData.memos.length > 0; const isRest = dayData.isRestDay; const dayDiv = document.createElement('div'); dayDiv.className = `calendar-day ${i === today ? 'today' : ''} ${isRest ? 'rest-day' : ''} ${hasMemo ? 'has-memo' : ''}`; dayDiv.textContent = i; dayDiv.setAttribute('data-date', dateKey); let clickTimer = null; dayDiv.addEventListener('click', (e) => { e.stopPropagation(); if (clickTimer) clearTimeout(clickTimer); clickTimer = setTimeout(() => openMemoModal(dateKey), 180); }); dayDiv.addEventListener('dblclick', (e) => { e.stopPropagation(); if (clickTimer) clearTimeout(clickTimer); toggleRestDay(dateKey); }); grid.appendChild(dayDiv); } const totalCells = startDayOfWeek + daysInMonth; const remaining = 42 - totalCells; for (let i = 0; i < remaining; i++) { const empty = document.createElement('div'); empty.className = 'calendar-day empty'; grid.appendChild(empty); } }
+    function toggleRestDay(dateKey) { if (!data.calendarEvents[dateKey]) data.calendarEvents[dateKey] = { isRestDay: false, memos: [] }; data.calendarEvents[dateKey].isRestDay = !data.calendarEvents[dateKey].isRestDay; saveData(); renderCalendar(); }
+    function openMemoModal(dateKey) { currentMemoDate = dateKey; if (!data.calendarEvents[dateKey]) data.calendarEvents[dateKey] = { isRestDay: false, memos: [] }; const memos = data.calendarEvents[dateKey].memos || []; const [year, month, day] = dateKey.split('-'); document.getElementById('memoDateTitle').innerHTML = `${year}年${parseInt(month)}月${parseInt(day)}日 · 事项`; renderMemoList(memos); openModal('memoModal'); }
+    function renderMemoList(memos) { const container = document.getElementById('memoListContainer'); container.innerHTML = ''; if (memos.length === 0) { container.innerHTML = '<div style="text-align:center; padding:24px 0; color:#999; font-size:13px;">暂无事项，点击 + 添加</div>'; return; } memos.forEach(memo => { const memoDiv = document.createElement('div'); memoDiv.className = 'swipe-item'; memoDiv.innerHTML = `<div class="swipe-content memo-item"><span class="memo-text">${escapeHtml(memo.text)}</span></div><div class="swipe-delete"><div class="delete-icon">${DELETE_ICON_SVG}</div></div>`; container.appendChild(memoDiv); initSwipe(memoDiv, () => deleteMemoById(memo.id)); }); }
+    function deleteMemoById(id) { if (currentMemoDate && data.calendarEvents[currentMemoDate]) { data.calendarEvents[currentMemoDate].memos = data.calendarEvents[currentMemoDate].memos.filter(m => m.id !== id); saveData(); renderMemoList(data.calendarEvents[currentMemoDate].memos); if (data.calendarEvents[currentMemoDate].memos.length === 0 && !data.calendarEvents[currentMemoDate].isRestDay) delete data.calendarEvents[currentMemoDate]; saveData(); renderCalendar(); } }
+    function addNewMemo() { const text = prompt('请输入事项内容：'); if (text && text.trim()) { if (!data.calendarEvents[currentMemoDate]) data.calendarEvents[currentMemoDate] = { isRestDay: false, memos: [] }; data.calendarEvents[currentMemoDate].memos.push({ id: Date.now(), text: text.trim() }); saveData(); renderMemoList(data.calendarEvents[currentMemoDate].memos); renderCalendar(); } }
+    document.getElementById('addMemoBtn')?.addEventListener('click', addNewMemo);
+    
+    let cdConfig = JSON.parse(localStorage.getItem('cdConfig') || '{}');
+    function saveCdConfig() { const p1 = parseFloat(document.getElementById('cfgPhase1').value); const ea = parseFloat(document.getElementById('cfgEarlyAt').value); cdConfig.phase1Min = isNaN(p1) || p1 <= 0 ? null : p1; cdConfig.earlyAtMin = isNaN(ea) || ea <= 0 ? null : ea; localStorage.setItem('cdConfig', JSON.stringify(cdConfig)); document.getElementById('cdConfigModal').classList.remove('active'); }
+    function resetCdConfig() { cdConfig = {}; localStorage.setItem('cdConfig', '{}'); document.getElementById('cfgPhase1').value = ''; document.getElementById('cfgEarlyAt').value = ''; }
+    let cdState = { todoId: null, taskName: '', minTime: 0, maxTime: 0, phase: 1, totalSeconds: 0, remainSeconds: 0, timer: null, forceExitCount: 0, canEarlyFinish: false, mainTotalSeconds: 0, phase1Secs: 0, earlyFinishSec: 0 };
+    const CIRCUMFERENCE = 2 * Math.PI * 96;
+    function updateTimerDisplay() { const pct = cdState.remainSeconds / cdState.totalSeconds; const offset = CIRCUMFERENCE * (1 - pct); const ring = document.getElementById('cdRingProgress'); ring.style.strokeDasharray = CIRCUMFERENCE; ring.style.strokeDashoffset = offset; const m = Math.floor(cdState.remainSeconds / 60); const s = cdState.remainSeconds % 60; document.getElementById('cdTimeDisplay').textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0'); }
+    function initTodoDoubleClick() { document.getElementById('todoContainer').addEventListener('dblclick', function(e) { const taskEl = e.target.closest('.swipe-content.todo-item'); if (!taskEl) return; const swipeItem = taskEl.closest('.swipe-item'); if (!swipeItem) return; const items = Array.from(document.getElementById('todoContainer').querySelectorAll('.swipe-item')); const idx = items.indexOf(swipeItem); const todo = data.todos[idx]; if (!todo || todo.done) return; startCountdown(todo); }); document.querySelector('.todo-title-bold')?.addEventListener('dblclick', function(e) { e.stopPropagation(); document.getElementById('cfgPhase1').value = cdConfig.phase1Min || ''; document.getElementById('cfgEarlyAt').value = cdConfig.earlyAtMin || ''; document.getElementById('cdConfigModal').classList.add('active'); }); }
+    function startCountdown(todo) { cdState.todoId = todo.id; cdState.taskName = todo.text; cdState.minTime = todo.minTime; cdState.maxTime = todo.maxTime; cdState.phase = 1; cdState.forceExitCount = 0; cdState.canEarlyFinish = false; const phase1Min = cdConfig.phase1Min != null ? cdConfig.phase1Min : (todo.minTime / 5); const phase1Secs = Math.round(phase1Min * 60); cdState.phase1Secs = phase1Secs; cdState.totalSeconds = phase1Secs; cdState.remainSeconds = phase1Secs; document.getElementById('cdTaskName').textContent = todo.text; document.getElementById('cdPhaseLabel').textContent = '第一阶段 · 飞轮启动'; document.getElementById('cdTimeLabel').textContent = `${phase1Min.toFixed(phase1Min % 1 === 0 ? 0 : 1)} 分钟预热`; document.getElementById('cdHint').textContent = '连续点击空白处5次可强制退出'; document.getElementById('cdExitCount').textContent = ''; const overlay = document.getElementById('countdownOverlay'); overlay.classList.add('active'); overlay.addEventListener('click', handleForceExitClick); updateTimerDisplay(); cdState.timer = setInterval(cdTick, 1000); }
+    function handleForceExitClick(e) { if (e.target.closest('.cd-time-center') || e.target.closest('.cd-ring-wrap')) return; cdState.forceExitCount++; const left = 5 - cdState.forceExitCount; if (left <= 0) { forceExitCountdown(); } else { document.getElementById('cdExitCount').textContent = `还需点击 ${left} 次`; clearTimeout(cdState._exitResetTimer); cdState._exitResetTimer = setTimeout(() => { cdState.forceExitCount = 0; document.getElementById('cdExitCount').textContent = ''; }, 3000); } }
+    function cdTick() { cdState.remainSeconds--; if (cdState.remainSeconds <= 0) { clearInterval(cdState.timer); cdState.timer = null; updateTimerDisplay(); setTimeout(() => { if (cdState.phase === 1) { showPhaseChoice(); } else { completeTask(); } }, 400); return; } updateTimerDisplay(); if (cdState.phase === 2) { const elapsed = cdState.mainTotalSeconds - cdState.remainSeconds; if (!cdState.canEarlyFinish && elapsed >= cdState.earlyFinishSec) { cdState.canEarlyFinish = true; document.getElementById('cdHint').textContent = '双击空白处可提前完成任务 ✓'; document.getElementById('countdownOverlay').addEventListener('dblclick', handleEarlyFinish); } } }
+    function handleEarlyFinish(e) { if (!cdState.canEarlyFinish || cdState.phase !== 2) return; if (e.target.closest('.cd-time-center') || e.target.closest('.cd-ring-wrap')) return; clearInterval(cdState.timer); document.getElementById('countdownOverlay').removeEventListener('dblclick', handleEarlyFinish); completeTask(); }
+    function showPhaseChoice() { const phase1Min = cdConfig.phase1Min != null ? cdConfig.phase1Min : (cdState.minTime / 5); const remainMin = cdState.maxTime - phase1Min; document.getElementById('cdChoiceTitle').textContent = '飞轮已启动！'; document.getElementById('cdChoiceSub').textContent = `继续完成剩余约 ${Math.round(remainMin)} 分钟任务`; document.getElementById('cdChoiceModal').classList.add('active'); }
+    function cdAbortTask() { document.getElementById('cdChoiceModal').classList.remove('active'); exitCountdown(); markTodoOverdue(cdState.todoId); cdState.todoId = null; }
+    function cdContinueTask() { document.getElementById('cdChoiceModal').classList.remove('active'); cdState.phase = 2; cdState.forceExitCount = 0; document.getElementById('cdExitCount').textContent = ''; const phase1Min = cdConfig.phase1Min != null ? cdConfig.phase1Min : (cdState.minTime / 5); const remainMin = cdState.maxTime - phase1Min; const phase2Secs = Math.round(remainMin * 60); cdState.totalSeconds = phase2Secs; cdState.remainSeconds = phase2Secs; cdState.mainTotalSeconds = phase2Secs; cdState.canEarlyFinish = false; let earlyAtMin; if (cdConfig.earlyAtMin != null) { earlyAtMin = cdConfig.earlyAtMin - phase1Min; } else { earlyAtMin = (cdState.maxTime * 4 / 5) - phase1Min; } cdState.earlyFinishSec = Math.round(Math.max(0, earlyAtMin) * 60); const earlyDisplay = cdConfig.earlyAtMin != null ? cdConfig.earlyAtMin : Math.round(cdState.maxTime * 4 / 5); document.getElementById('cdPhaseLabel').textContent = '第二阶段 · 深度专注'; document.getElementById('cdTimeLabel').textContent = `约 ${Math.round(remainMin)} 分钟`; document.getElementById('cdHint').textContent = `${earlyDisplay} 分钟后可提前结束`; updateTimerDisplay(); cdState.timer = setInterval(cdTick, 1000); }
+    function completeTask() { const tid = cdState.todoId; exitCountdown(); data.todos = data.todos.filter(t => t.id !== tid); saveData(); renderTodos(); cdState.todoId = null; }
+    function forceExitCountdown() { const tid = cdState.todoId; document.getElementById('countdownOverlay').removeEventListener('click', handleForceExitClick); exitCountdown(); markTodoOverdue(tid); cdState.todoId = null; }
+    function markTodoOverdue(tid) { const todo = data.todos.find(t => t.id === tid); if (todo) { todo.overdue = true; data.todos = data.todos.filter(t => t.id !== tid); data.todos.push(todo); saveData(); renderTodos(); } }
+    function exitCountdown() { if (cdState.timer) { clearInterval(cdState.timer); cdState.timer = null; } clearTimeout(cdState._exitResetTimer); document.getElementById('countdownOverlay').removeEventListener('click', handleForceExitClick); document.getElementById('countdownOverlay').removeEventListener('dblclick', handleEarlyFinish); document.getElementById('countdownOverlay').classList.remove('active'); document.getElementById('cdChoiceModal').classList.remove('active'); cdState.forceExitCount = 0; }
+    function closeAllSwipe() { document.querySelectorAll('.swipe-item.show-delete').forEach(i=>i.classList.remove('show-delete')); currentSwipeItem = null; }
+    function initSwipe(el, onDel) { let startX = 0, isDrag = false; el.addEventListener('touchstart', e => { startX = e.touches[0].clientX; isDrag = true; if(currentSwipeItem && currentSwipeItem !== el) closeAllSwipe(); }, { passive: true }); el.addEventListener('touchmove', e => { if(!isDrag) return; const diff = startX - e.touches[0].clientX; if(diff > 40){ el.classList.add('show-delete'); currentSwipeItem = el; } else if(diff < -20) el.classList.remove('show-delete'); }, { passive: true }); el.addEventListener('touchend', () => { isDrag = false; }); const delBtn = el.querySelector('.swipe-delete'); if(delBtn) delBtn.addEventListener('click', e => { e.stopPropagation(); onDel(); closeAllSwipe(); }); const content = el.querySelector('.swipe-content'); if(content) content.addEventListener('click', () => { if(el.classList.contains('show-delete')) el.classList.remove('show-delete'); }); }
+    document.addEventListener('click', (e) => { if(!e.target.closest('.swipe-item')) closeAllSwipe(); });
+    function initSwipeToggle() { let startY = 0, isMoving = false; const card = document.getElementById('mergedPlannerCard'); if(!card) return; card.addEventListener('touchstart', e => { startY = e.touches[0].clientY; isMoving = true; }, { passive: true }); card.addEventListener('touchmove', e => { if(!isMoving) return; const dy = startY - e.touches[0].clientY; if(Math.abs(dy) > 60){ e.preventDefault(); if(dy > 0){ currentViewIndex = (currentViewIndex+1)%2; } else { currentViewIndex = (currentViewIndex-1+2)%2; } document.getElementById('timeAnalysisView').style.display = currentViewIndex===0 ? 'block' : 'none'; document.getElementById('calendarView').style.display = currentViewIndex===1 ? 'block' : 'none'; isMoving = false; } }, { passive: false }); card.addEventListener('touchend', () => { isMoving = false; }); }
+    function escapeHtml(str) { if(!str) return ''; return str.replace(/[&<>]/g, function(m){ if(m==='&') return '&amp;'; if(m==='<') return '&lt;'; if(m==='>') return '&gt;'; return m;}); }
+    document.querySelectorAll('.modal').forEach(modal => { modal.addEventListener('click', (e) => { if(e.target === modal) closeModal(modal.id); }); });
+    setInterval(()=>{ const now=new Date(); document.getElementById('clockTime').innerText=now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); document.getElementById('clockDate').innerText=`${now.getMonth()+1}月${now.getDate()}日 ${['周日','周一','周二','周三','周四','周五','周六'][now.getDay()]}`; 
+        // 定时器中也检查睡觉时间清零，确保精确
+        checkAndClearAtBedtime(now);
+    },1000);
+    loadData(); loadTimeConfig(); if(!data.todos?.length) initDemoData(); document.getElementById('userNameDisplay').innerText=userName; renderAll(); updateTime(); initSwipeToggle(); setInterval(updateTime,60000); initTodoDoubleClick();
+</script>
+</div>
+</body>
+</html>
